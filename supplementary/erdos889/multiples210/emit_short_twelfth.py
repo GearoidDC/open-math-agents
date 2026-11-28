@@ -50,7 +50,11 @@ def leaf(index,R,D,d,q,bs,primes,missing=31):
     for i,(v,e) in enumerate(zip(a,target)):
         lines += [f"  have g{i} : {v}%12={e} := merge_residue (by decide) h3_{i} h4_{i}"]
     u="*".join(f"{x}^({v}/12)" for x,v in zip(b,a))
-    if missing in (31,37) and d<=30:
+    if missing==37 and d==34 and (R+34)%37==0:
+        lines+=["  have hit : 37∣n+34 := Nat.modEq_zero_iff_dvd.mp",
+                f"    (((res.of_dvd (by decide : 37 ∣ {D})).add_right 34).trans (Nat.modEq_zero_iff_dvd.mpr (by decide : 37 ∣ {R}+34)))"]
+        end="  apply ThirtyFourAt37.obstruct (z:=u) big sol hit"
+    elif missing in (31,37) and d<=30:
         rule="impossible" if missing==31 else "small37"
         end=f"  apply {rule} (d:={d}) (u:=u) res (by decide) (by decide) big sol (by decide) (by decide)"
     else:
@@ -75,7 +79,9 @@ def emit(k,p=31):
     done=set()
     arr=[]
     ns=f"Erdos889.ShortTwelfth.K{k}" if p==31 else f"Erdos889.ShortTwelfth.P{p}K{k}"
-    text=["import E889TwelfthResidue","",f"/-! Exhaustive short tree for a missing {p}. -/",f"namespace {ns}",
+    imports=["import E889TwelfthResidue"]
+    if (p,k)==(37,34): imports.extend(["import E889ThirtyFourAt37","import E889FastShard"])
+    text=[*imports,"",f"/-! Exhaustive short tree for a missing {p}. -/",f"namespace {ns}",
           "open ResidueBranches TwelfthTree", "set_option maxRecDepth 16000","set_option maxHeartbeats 0",""]
     def visit(i):
         if i in done: return
@@ -88,7 +94,13 @@ def emit(k,p=31):
         else:
             for a in nodes[i][1]:
                 if a>0: visit(a-1)
-            text.extend(node_text(i,leaves,nodes,paths))
+            block=node_text(i,leaves,nodes,paths)
+            if (p,k)==(37,34):
+                from emit_fast_shards import node_data
+                first=next(j for j,s in enumerate(block) if s.startswith("theorem closes"))
+                block=node_data(i,leaves,nodes,paths)+[s.replace("TreeShard.node_sound","FastShard.node_sound")
+                                                       for s in block[first:]]
+            text.extend(block)
     visit(0)
     R,D=paths[0]
     text += [f"theorem closed : EmptyClass {D} {R} := @closes0",f"end {ns}",f"#print axioms {ns}.closed",""]

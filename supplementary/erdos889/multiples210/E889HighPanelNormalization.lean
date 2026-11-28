@@ -150,6 +150,12 @@ theorem key_ne_zero (p : Panel) (five : p.order=5) {x : ℕ} (non : code p x≠0
   obtain ⟨t,_,ray⟩ := key_ray eq
   exact vector_ne_zero p five non (by simpa using ray)
 
+/-- Equal projective keys differ by a nonzero scalar, in every field. -/
+theorem ray_of_keys {K : Type*} [Field K] [DecidableEq K] {d : ℕ} {u v : Fin d → K}
+    (h : ProjectiveSieve.key u=ProjectiveSieve.key v) : ∃ t : K, t≠0 ∧ u=t • v := key_ray h
+
+theorem zero_code (p : Panel) : code p 0=0 := code_zero p
+
 end Erdos889.HighPanel
 #print axioms Erdos889.HighPanel.code_five_scale
 #print axioms Erdos889.HighPanel.key_ne_of_code_ne

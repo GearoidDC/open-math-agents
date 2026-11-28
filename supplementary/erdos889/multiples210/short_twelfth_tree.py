@@ -18,12 +18,19 @@ def characters(primes, residue, offset, bases, order):
         values = {x for x in space if
                   prod(pow(b, t * e, q) for b, e in zip(bases, x)) % q == pow(target, t, q)}
         rows.append(((q, target), values))
-    for length in range(1, len(rows) + 1):
-        for selection in combinations(rows, length):
-            retained = set.intersection(*(values for _, values in selection))
-            if len(retained) == 1:
-                return [label for label, _ in selection], retained.pop()
-    raise ValueError("no unique character tuple")
+    retained = space
+    selected = []
+    while len(retained)>1 and rows:
+        index = min(range(len(rows)), key=lambda j: len(retained & rows[j][1]))
+        label, values = rows.pop(index)
+        smaller = retained & values
+        if smaller == retained:
+            break
+        selected.append(label)
+        retained = smaller
+    if len(retained)!=1:
+        raise ValueError("no unique character tuple")
+    return selected, retained.pop()
 
 
 def cut(residue, modulus, missing=31):
@@ -34,7 +41,8 @@ def cut(residue, modulus, missing=31):
         if not offset:
             continue
         small = missing in (31, 37) and offset <= 30
-        if not small and any(modulus % q or (residue + 2*offset) % q == 0
+        special34 = missing==37 and offset==34 and (residue+34)%37==0
+        if not small and not special34 and any(modulus % q or (residue + 2*offset) % q == 0
                              for q in PRIMES if q <= 2*offset and q % 8 == 1):
             continue
         shape = new_shape(offset, prime, residues)
@@ -53,6 +61,11 @@ def cut(residue, modulus, missing=31):
                 rem //= b
             target.append(e)
         if len(bases)<=4 and rem == 1 and all((e - v) % 12 == 0 for e, v in zip(target, origin)):
+            try:
+                for order in (3,4):
+                    characters(primes,residue,offset,bases,order)
+            except ValueError:
+                continue
             return offset, prime, bases, primes
     return None
 
